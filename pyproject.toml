@@ -1,0 +1,23 @@
+[project]
+name = "cords-intro-to-ml"
+version = "0.1.0"
+description = "A collection of introductory tutorails to ML, aimed at OR people"
+authors = [
+    {name = "Michele Lombardi",email = "michele.lombardi2@unibo.it"}
+]
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "torch (>=2.12.0,<3.0.0)",
+    "pandas (>=3.0.3,<4.0.0)",
+    "notebook (>=7.5.6,<8.0.0)",
+    "matplotlib (>=3.10.9,<4.0.0)",
+    "scikit-learn (>=1.8.0,<2.0.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+package-mode = false
