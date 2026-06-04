@@ -295,6 +295,21 @@ def draw_prediction_scatter(
     plt.show()
 
 
+def draw_training_history(
+        history,
+        figsize : tuple[float, float] | None = None,
+        ):
+    fig = plt.figure(figsize=figsize)
+    for metric in history:
+        vals = history[metric]
+        plt.plot(np.arange(1, len(vals)+1), vals, label=metric)
+    plt.xlabel('epochs')
+    plt.legend()
+    plt.grid()
+    plt.tight_layout()
+    plt.show()
+
+
 # ─────────────────────────────────────────────────────────────────────────────────
 # Functions to print evaluation results
 # ─────────────────────────────────────────────────────────────────────────────────

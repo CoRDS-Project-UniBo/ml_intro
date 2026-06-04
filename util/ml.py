@@ -9,6 +9,8 @@ from torch.utils.data import DataLoader, TensorDataset
 
 import numpy as np
 
+from tqdm import tqdm, trange
+
 # ─────────────────────────────────────────────────────────────────────────────────
 # 1. CONFIGURATION
 # ─────────────────────────────────────────────────────────────────────────────────
@@ -32,12 +34,23 @@ class PointEstimatorWrapper:
         if len(X.shape) == 2:
             if self.Xscaler is not None:
                 X = self.Xscaler.transform(X)
-            yhat = self.mdl.predict(X)
+            try:
+                yhat = self.mdl.predict(X)
+            except AttributeError:
+                with torch.no_grad():
+                    self.mdl.eval()
+                    yhat = self.mdl(torch.Tensor(X))
+            # yhat = self.mdl.predict(X)
         else:
             Xr = X.reshape(-1, 2)
             if self.Xscaler is not None:
                 Xr = self.Xscaler.transform(Xr)
-            yhat = self.mdl.predict(Xr)
+            try:
+                yhat = self.mdl.predict(torch.Tensor(Xr))
+            except AttributeError:
+                with torch.no_grad():
+                    self.mdl.eval()
+                    yhat = self.mdl(Xr)
             yhat = yhat.reshape(X.shape[:2])
 
         if self.yscaler is not None:
@@ -57,7 +70,7 @@ def standardize(X, *args):
     res = [scaler, Xs]
 
     # Standardize all hold-out datasets
-    for Xh in list(*args):
+    for Xh in args:
         Xhs = scaler.transform(Xh)
         res += [Xhs]
 
@@ -122,6 +135,94 @@ class SimpleMLPRegressor(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
+
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Basic NN training function
+# ─────────────────────────────────────────────────────────────────────────────────
+
+def train_torch_model(mdl,
+                      X, y,
+                      loss,
+                      batch_size=None,
+                      epochs=None,
+                      X_v=None,
+                      y_v=None):
+    # Determine the batch size and number of epochs
+    if batch_size is None:
+        batch_size = len(X)
+    if epochs is None:
+        epochs = int(np.ceil(len(X) / batch_size) * 1000)
+
+    # Prepare the training datasets and dataloaders
+    X = torch.Tensor(X)
+    y = torch.Tensor(y)
+    train_ds = TensorDataset(X, y)
+    train_ld = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
+
+    
+    # Prepare the validation datasets and dataloaders
+    use_validation = X_v is not None and y_v is not None
+    if use_validation:
+        X_v = torch.Tensor(X_v)
+        y_v = torch.Tensor(y_v)
+        val_ds = TensorDataset(X_v, y_v)
+        val_ld = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
+
+    # Build the SGD optimizer
+    optimizer = optim.Adam(mdl.parameters(), lr=1e-3)
+
+    # Prepare a history object
+    history = {'train_loss': []}
+    if use_validation:
+        history['val_loss'] = []
+
+    # Start the training loop
+    for epoch in trange(epochs):
+        # TRAINING
+        # Enables Dropout, BatchNorm updates, etc.
+        mdl.train()
+        running_loss = 0.0
+
+        # Loop over all mini-batches
+        for batch_X, batch_y in train_ld:
+            batch_X, batch_y = batch_X.to(DEVICE), batch_y.to(DEVICE)
+
+            # Clear previous gradients
+            optimizer.zero_grad()
+            # Forward pass (mainly, model evaluation)
+            out = mdl(batch_X)
+            # Compute the loss
+            loss_eval = loss(out, batch_y)
+            # Backward pass (mainly, gradient computation)
+            loss_eval.backward()
+            # Gradient Descent step
+            optimizer.step()
+            # Update the running loss value
+            running_loss += loss_eval.item()
+
+        # Log the average loss values
+        avg_train_loss = running_loss / len(train_ld)
+        history['train_loss'].append(avg_train_loss)
+
+        # VALIDATION
+        if use_validation:
+            mdl.eval()  # Disables Dropout, uses running BatchNorm stats
+            val_loss = 0.0
+
+            # Disable gradient computation
+            with torch.no_grad():
+                for val_X, val_y in val_ld:
+                    val_X, val_y = val_X.to(DEVICE), val_y.to(DEVICE)
+                    val_out = mdl(val_X)
+                    val_loss += loss(val_out, val_y).item()
+
+                    # Log the average loss values
+                    avg_val_loss   = val_loss / len(val_ld)
+                history['val_loss'].append(avg_val_loss)
+
+    return history
+
 
 # EPOCHS = 10
 # BATCH_SIZE = 32
