@@ -13,23 +13,37 @@ class GroundTruthFunction:
             a2 : float, # lienar coefficient for x2
             o : float, # offset
             e_sigma : float, # standard deviation for the additive noise
+            a12 : float = 0, # quadratic term
+            sp : float = 0, # sine term period
+            sa : float = 0, # sine term amplitude
             ):
         self.a1 = a1
         self.a2 = a2
         self.o = o
         self.e_sigma = e_sigma
+        self.a12 = a12
+        self.sp = sp
+        self.sa = sa
 
     def denoised(self):
         return GroundTruthFunction(a1=self.a1,
                                    a2=self.a2,
                                    o=self.o,
-                                   e_sigma=0)
+                                   e_sigma=0,
+                                   a12=self.a12,
+                                   sp=self.sp,
+                                   sa=self.sa)
 
     def __call__(self, X):
         x1, x2 = X[..., 0], X[..., 1]
 
-        y_base = self.a1 * x1 + self.a2 * x2 + self.o
-        y = y_base + self.e_sigma * torch.randn_like(y_base)
+        # Build the linear term
+        y_det = self.a1 * x1 + self.a2 * x2 + self.o
+        # Add the quadratic term
+        y_det += self.a12 * x1 * x2
+        # Add the sine term
+        y_det += self.sa * np.sin(2*np.pi/self.sp * (x1))
+        y = y_det + self.e_sigma * torch.randn_like(y_det)
 
         return y
 

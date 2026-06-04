@@ -1,4 +1,5 @@
 from sklearn.linear_model import LinearRegression
+from sklearn.tree import DecisionTreeRegressor
 from sklearn.metrics import r2_score, mean_absolute_error, mean_absolute_percentage_error
 from sklearn.preprocessing import StandardScaler
 
@@ -23,7 +24,7 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class PointEstimatorWrapper:
 
-    def __init__(self, mdl, Xscaler, yscaler):
+    def __init__(self, mdl, Xscaler=None, yscaler=None):
         self.mdl = mdl
         self.Xscaler = Xscaler
         self.yscaler = yscaler
@@ -46,12 +47,15 @@ class PointEstimatorWrapper:
             if self.Xscaler is not None:
                 Xr = self.Xscaler.transform(Xr)
             try:
-                yhat = self.mdl.predict(torch.Tensor(Xr))
+                yhat = self.mdl.predict(Xr)
             except AttributeError:
                 with torch.no_grad():
                     self.mdl.eval()
-                    yhat = self.mdl(Xr)
+                    yhat = self.mdl(torch.Tensor(Xr))
             yhat = yhat.reshape(X.shape[:2])
+
+        if len(yhat.shape) == 1:
+            yhat = yhat.reshape(-1, 1)
 
         if self.yscaler is not None:
             yhat = self.yscaler.inverse_transform(yhat)
@@ -88,7 +92,7 @@ def evaluate_regressor(f, X, y):
     return res
 
 # ─────────────────────────────────────────────────────────────────────────────────
-# Linear model training via scikit-learn
+# Linear model training
 # ─────────────────────────────────────────────────────────────────────────────────
 
 def train_linear_model(X, y):
@@ -98,6 +102,22 @@ def train_linear_model(X, y):
 
     # Train the model
     mdl = LinearRegression()
+    mdl.fit(X, y)
+
+    # Return the trained model
+    return mdl
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Decision tree learning
+# ─────────────────────────────────────────────────────────────────────────────────
+
+def train_dt_model(X, y, max_depth=None):
+    # Convert the input data to arrays
+    X = np.array(X)
+    y = np.array(y)
+
+    # Train the model
+    mdl = DecisionTreeRegressor(max_depth=max_depth)
     mdl.fit(X, y)
 
     # Return the trained model
@@ -147,7 +167,8 @@ def train_torch_model(mdl,
                       batch_size=None,
                       epochs=None,
                       X_v=None,
-                      y_v=None):
+                      y_v=None,
+                      verbose=0):
     # Determine the batch size and number of epochs
     if batch_size is None:
         batch_size = len(X)
@@ -170,7 +191,7 @@ def train_torch_model(mdl,
         val_ld = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
 
     # Build the SGD optimizer
-    optimizer = optim.Adam(mdl.parameters(), lr=1e-3)
+    optimizer = optim.AdamW(mdl.parameters(), lr=1e-3)
 
     # Prepare a history object
     history = {'train_loss': []}
@@ -178,7 +199,8 @@ def train_torch_model(mdl,
         history['val_loss'] = []
 
     # Start the training loop
-    for epoch in trange(epochs):
+    epoch_range = trange(epochs) if verbose > 0 else range(epochs)
+    for epoch in epoch_range:
         # TRAINING
         # Enables Dropout, BatchNorm updates, etc.
         mdl.train()
@@ -224,84 +246,30 @@ def train_torch_model(mdl,
     return history
 
 
-# EPOCHS = 10
-# BATCH_SIZE = 32
-# LEARNING_RATE = 1e-3
+# ─────────────────────────────────────────────────────────────────────────────────
+# Functions for specific experiments
+# ─────────────────────────────────────────────────────────────────────────────────
 
-# # ─────────────────────────────────────────────────────────────────────────────────
-# # 2. DATA PREPARATION (Replace with your own Dataset/DataLoader)
-# # ─────────────────────────────────────────────────────────────────────────────────
-#
-# train_dataset = TensorDataset(X_train, y_train)
-# val_dataset   = TensorDataset(X_val, y_val)
-#
-# train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
-# val_loader   = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False)
-#
-# # ─────────────────────────────────────────────────────────────────────────────────
-# # 3. MODEL, LOSS, OPTIMIZER
-# # ─────────────────────────────────────────────────────────────────────────────────
-# class SimpleClassifier(nn.Module):
-#     def __init__(self, input_dim: int):
-#         super().__init__()
-#         self.net = nn.Sequential(
-#             nn.Linear(input_dim, 32),
-#             nn.ReLU(),
-#             nn.Linear(32, 1)  # Raw logits (no activation)
-#         )
-#     def forward(self, x: torch.Tensor) -> torch.Tensor:
-#         return self.net(x)
-#
-# model = SimpleClassifier(input_dim=10).to(DEVICE)
-#
-# # Loss & Optimizer
-# criterion = nn.BCEWithLogitsLoss()  # Combines Sigmoid + BCE; stable for logits
-# optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
-#
-# # ─────────────────────────────────────────────────────────────────────────────────
-# # 4. TRAINING & VALIDATION LOOP
-# # ─────────────────────────────────────────────────────────────────────────────────
-# for epoch in range(EPOCHS):
-#     # ── Training Phase ──
-#     model.train()  # Enables Dropout, BatchNorm updates, etc.
-#     running_loss = 0.0
-#
-#     for batch_X, batch_y in train_loader:
-#         batch_X, batch_y = batch_X.to(DEVICE), batch_y.to(DEVICE)
-#
-#         optimizer.zero_grad()          # Clear previous gradients
-#         logits = model(batch_X)        # Forward pass
-#         loss = criterion(logits, batch_y)  # Compute loss
-#         loss.backward()                # Backward pass
-#         optimizer.step()               # Update weights
-#
-#         running_loss += loss.item()
-#
-#     # ── Validation Phase ──
-#     model.eval()  # Disables Dropout, uses running BatchNorm stats
-#     val_loss = 0.0
-#     correct, total = 0, 0
-#
-#     with torch.no_grad():  # Skip gradient computation & storage
-#         for val_X, val_y in val_loader:
-#             val_X, val_y = val_X.to(DEVICE), val_y.to(DEVICE)
-#             val_logits = model(val_X)
-#             val_loss += criterion(val_logits, val_y).item()
-#
-#             # Binary classification accuracy (threshold at 0 for logits)
-#             preds = (val_logits >= 0.0).float()
-#             correct += (preds == val_y).sum().item()
-#             total += val_y.size(0)
-#
-#     avg_train_loss = running_loss / len(train_loader)
-#     avg_val_loss   = val_loss / len(val_loader)
-#     val_acc        = correct / total
-#
-#     print(f"Epoch {epoch+1}/{EPOCHS} | "
-#           f"Train Loss: {avg_train_loss:.4f} | "
-#           f"Val Loss: {avg_val_loss:.4f} | "
-#           f"Val Acc: {val_acc:.4f}")
-#
+def train_manydepths_mlps(X_tr_s, y_tr_s, depths, size=16, epochs=750, batch_size=None):
+    models = {}
+    histories = {}
+    for dval in depths:
+        mdl = SimpleMLPRegressor(input_dim=2, output_dim=1, hidden=[size] * dval)
+        history = train_torch_model(mdl, X_tr_s, y_tr_s,
+                                    loss=nn.MSELoss(), epochs=epochs, batch_size=batch_size)
+        models[dval] = mdl
+        histories[dval] = history
+    return models, histories
+
+
+def train_manydepths_dts(X_tr_s, y_tr_s, depths):
+    models = {}
+    for dval in depths:
+        mdl = train_dt_model(X_tr_s, y_tr_s, max_depth=dval)
+        models[dval] = mdl
+    return models
+
+
 # # ─────────────────────────────────────────────────────────────────────────────────
 # # 5. INFERENCE & MODEL PERSISTENCE
 # # ─────────────────────────────────────────────────────────────────────────────────

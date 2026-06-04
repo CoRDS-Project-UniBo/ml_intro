@@ -310,6 +310,27 @@ def draw_training_history(
     plt.show()
 
 
+def draw_parameter_impact_plot(
+        figsize : tuple[float, float] | None = None,
+        xlabel : str = None,
+        **args
+        ):
+    # Evaluate
+    plt.figure(figsize=figsize)
+    pmin, pmax = [], []
+    for metric, mdata in args.items():
+        pvals = list(sorted(mdata.keys()))
+        mvals = [mdata[p] for p in pvals]
+        plt.plot(pvals, mvals, label=metric)
+        pmin.append(min(pvals))
+        pmax.append(max(pvals))
+    plt.legend()
+    plt.grid(':')
+    plt.xlabel(xlabel)
+    plt.xlim(min(pmin), max(pmax))
+    plt.tight_layout()
+    plt.show()
+
 # ─────────────────────────────────────────────────────────────────────────────────
 # Functions to print evaluation results
 # ─────────────────────────────────────────────────────────────────────────────────
