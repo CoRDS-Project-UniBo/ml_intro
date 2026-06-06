@@ -1,7 +1,9 @@
 from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeRegressor
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.metrics import r2_score, mean_absolute_error, mean_absolute_percentage_error
 from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import KFold, GridSearchCV
 
 import torch
 import torch.nn as nn
@@ -10,7 +12,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 import numpy as np
 
-from tqdm import tqdm, trange
+from tqdm import trange
 
 # ─────────────────────────────────────────────────────────────────────────────────
 # 1. CONFIGURATION
@@ -123,6 +125,62 @@ def train_dt_model(X, y, max_depth=None):
     # Return the trained model
     return mdl
 
+
+def train_rf_model(X, y, n_estimators=100, max_depth=None):
+    # Convert the input data to arrays
+    X = np.array(X)
+    y = np.array(y)
+
+    # Train the model
+    mdl = RandomForestRegressor(n_estimators=n_estimators, max_depth=max_depth)
+    mdl.fit(X, y)
+
+    # Return the trained model
+    return mdl
+
+
+def train_rf_model_gridsearch_cv(X, y, estimator_range, max_depth_range):
+    # Convert the input data to arrays
+    X = np.array(X)
+    y = np.array(y)
+
+    # Train the model
+    param_grid = {'n_estimators': estimator_range,
+                  'max_depth': max_depth_range}
+    mdl = GridSearchCV(RandomForestRegressor(), param_grid)
+    mdl.fit(X, y)
+
+    # Return the trained model
+    return mdl, mdl.best_params_
+
+
+def train_gb_model(X, y, n_estimators=100, max_depth=None):
+    # Convert the input data to arrays
+    X = np.array(X)
+    y = np.array(y)
+
+    # Train the model
+    mdl = GradientBoostingRegressor(n_estimators=n_estimators, max_depth=max_depth)
+    mdl.fit(X, y)
+
+    # Return the trained model
+    return mdl
+
+
+def train_gb_model_gridsearch_cv(X, y, estimator_range, max_depth_range):
+    # Convert the input data to arrays
+    X = np.array(X)
+    y = np.array(y)
+
+    # Train the model
+    param_grid = {'n_estimators': estimator_range,
+                  'max_depth': max_depth_range}
+    mdl = GridSearchCV(GradientBoostingRegressor(), param_grid)
+    mdl.fit(X, y)
+
+    # Return the trained model
+    return mdl, mdl.best_params_
+
 # ─────────────────────────────────────────────────────────────────────────────────
 # Basic MLP construction function
 # ─────────────────────────────────────────────────────────────────────────────────
@@ -132,13 +190,16 @@ class SimpleMLPRegressor(nn.Module):
     def __init__(self,
                  input_dim: int,
                  output_dim: int,
-                 hidden: list[int] = []):
+                 hidden: list[int] = [],
+                 dropout_p: float = 0.0
+                 ):
         super().__init__()
 
         # Store the parameters
         self.input_dim = input_dim
         self.output_dim = output_dim
         self.hidden = hidden
+        self.dropout_p = dropout_p
 
         # Build the hidden layers
         layers = []
@@ -146,6 +207,8 @@ class SimpleMLPRegressor(nn.Module):
         for h in hidden:
             layers.append(nn.Linear(layer_in_size, h))
             layers.append(nn.ReLU())
+            if dropout_p > 0:
+                layers.append(nn.Dropout(dropout_p))
             layer_in_size = h
 
         # Build the output layer
@@ -250,25 +313,60 @@ def train_torch_model(mdl,
 # Functions for specific experiments
 # ─────────────────────────────────────────────────────────────────────────────────
 
-def train_manydepths_mlps(X_tr_s, y_tr_s, depths, size=16, epochs=750, batch_size=None):
+def train_manydepths_mlp_regressors(X, y, X_scaler, y_scaler, depths, size=16, epochs=750, batch_size=None):
+    # Rescale the data
+    X_s = X_scaler.transform(X)
+    y_s = y_scaler.transform(y)
+    # Train models for each depth
     models = {}
+    metrics = {}
     histories = {}
     for dval in depths:
         mdl = SimpleMLPRegressor(input_dim=2, output_dim=1, hidden=[size] * dval)
-        history = train_torch_model(mdl, X_tr_s, y_tr_s,
+        history = train_torch_model(mdl, X_s, y_s,
                                     loss=nn.MSELoss(), epochs=epochs, batch_size=batch_size)
         models[dval] = mdl
+        metrics[dval] = evaluate_regressor(PointEstimatorWrapper(mdl, X_scaler, y_scaler), X, y)
         histories[dval] = history
-    return models, histories
+    return models, metrics, histories
 
 
-def train_manydepths_dts(X_tr_s, y_tr_s, depths):
-    models = {}
+def train_manydepths_dt_regressors(X, y, X_scaler, y_scaler, depths):
+    # Rescale the data
+    # NOTE: technically, this should be done separately for each fold. Still, even with
+    # rescaling done once and for all there's no true information leakage, since the actual
+    # test data is separate (does not even appear in this function)
+    X_s = X_scaler.transform(X)
+    y_s = y_scaler.transform(y)
+    # Train models for each depth
+    models = {d: [] for d in depths}
+    metrics = {d: [] for d in depths}
     for dval in depths:
-        mdl = train_dt_model(X_tr_s, y_tr_s, max_depth=dval)
-        models[dval] = mdl
-    return models
+            mdl = train_dt_model(X_s, y_s, max_depth=dval)
+            metrics[dval] = evaluate_regressor(PointEstimatorWrapper(mdl, X_scaler, y_scaler), X, y)
+            models[dval] = mdl
+    return models, metrics
 
+def train_manydepths_dt_regressors_kfold(X, y, X_scaler, y_scaler, depths, cv=5, random_state=None):
+    # Rescale the data
+    # NOTE: technically, this should be done separately for each fold. Still, even with
+    # rescaling done once and for all there's no true information leakage, since the actual
+    # test data is separate (does not even appear in this function)
+    X_s = X_scaler.transform(X)
+    y_s = y_scaler.transform(y)
+    # Train models for each depth
+    models = {d: [] for d in depths}
+    metrics_tr = {d: [] for d in depths}
+    metrics_ts = {d: [] for d in depths}
+    for dval in depths:
+        splitter = KFold(n_splits=cv, random_state=random_state, shuffle=True)
+        for idx_tr, idx_ts in splitter.split(X):
+            mdl = train_dt_model(X_s[idx_tr], y_s[idx_tr], max_depth=dval)
+            mdl_w = PointEstimatorWrapper(mdl, X_scaler, y_scaler)
+            metrics_tr[dval].append(evaluate_regressor(mdl_w, X[idx_tr], y[idx_tr]))
+            metrics_ts[dval].append(evaluate_regressor(mdl_w, X[idx_ts], y[idx_ts]))
+            models[dval].append(mdl)
+    return models, metrics_tr, metrics_ts
 
 # # ─────────────────────────────────────────────────────────────────────────────────
 # # 5. INFERENCE & MODEL PERSISTENCE

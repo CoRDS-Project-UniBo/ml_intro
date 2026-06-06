@@ -311,16 +311,20 @@ def draw_training_history(
 
 
 def draw_parameter_impact_plot(
+        series,
+        stds = None,
         figsize : tuple[float, float] | None = None,
         xlabel : str = None,
-        **args
         ):
     # Evaluate
     plt.figure(figsize=figsize)
     pmin, pmax = [], []
-    for metric, mdata in args.items():
+    for metric, mdata in series.items():
         pvals = list(sorted(mdata.keys()))
-        mvals = [mdata[p] for p in pvals]
+        mvals = np.array([mdata[p] for p in pvals])
+        if stds is not None and metric in stds:
+            avals = np.array([stds[metric][p] for p in pvals])
+            plt.fill_between(pvals, mvals - avals, mvals + avals, label=r'$\pm 1 \sigma$', alpha=0.3)
         plt.plot(pvals, mvals, label=metric)
         pmin.append(min(pvals))
         pmax.append(max(pvals))
