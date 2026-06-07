@@ -335,7 +335,10 @@ def train_torch_model(mdl,
                       epochs=None,
                       X_v=None,
                       y_v=None,
-                      verbose=0):
+                      verbose=0,
+                      l2_lambda=0,
+                      cst_lambda=0,
+                      cst_reg=None):
     # Determine the batch size and number of epochs
     if batch_size is None:
         batch_size = len(X)
@@ -357,7 +360,7 @@ def train_torch_model(mdl,
         val_ld = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
 
     # Build the SGD optimizer
-    optimizer = optim.AdamW(mdl.parameters(), lr=1e-3)
+    optimizer = optim.AdamW(mdl.parameters(), lr=1e-3, weight_decay=l2_lambda)
 
     # Prepare a history object
     history = {'train_loss': []}
@@ -382,6 +385,8 @@ def train_torch_model(mdl,
             out = mdl(batch_X)
             # Compute the loss
             loss_eval = loss(out, batch_y)
+            if cst_reg is not None and cst_lambda > 0:
+                loss_eval += cst_lambda * cst_reg(batch_X, mdl)
             # Backward pass (mainly, gradient computation)
             loss_eval.backward()
             # Gradient Descent step
@@ -404,6 +409,8 @@ def train_torch_model(mdl,
                     val_X, val_y = val_X.to(DEVICE), val_y.to(DEVICE)
                     val_out = mdl(val_X)
                     val_loss += loss(val_out, val_y).item()
+                    if cst_reg is not None and cst_lambda > 0:
+                        val_loss += cst_lambda * cst_reg(val_X, mdl).item()
 
                     # Log the average loss values
                     avg_val_loss   = val_loss / len(val_ld)
