@@ -1,7 +1,9 @@
 from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeRegressor
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import r2_score, mean_absolute_error, mean_absolute_percentage_error
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import KFold, GridSearchCV
 
@@ -26,10 +28,12 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class PointEstimatorWrapper:
 
-    def __init__(self, mdl, Xscaler=None, yscaler=None):
+    def __init__(self, mdl, Xscaler=None, yscaler=None,
+                 use_predict_proba=False):
         self.mdl = mdl
         self.Xscaler = Xscaler
         self.yscaler = yscaler
+        self.use_predict_proba = use_predict_proba
 
     def __call__(self, X):
         assert(2 <= len(X.shape) <= 3)
@@ -38,7 +42,10 @@ class PointEstimatorWrapper:
             if self.Xscaler is not None:
                 X = self.Xscaler.transform(X)
             try:
-                yhat = self.mdl.predict(X)
+                if self.use_predict_proba:
+                    yhat = self.mdl.predict_proba(X)[:,1]
+                else:
+                    yhat = self.mdl.predict(X)
             except AttributeError:
                 with torch.no_grad():
                     self.mdl.eval()
@@ -49,7 +56,11 @@ class PointEstimatorWrapper:
             if self.Xscaler is not None:
                 Xr = self.Xscaler.transform(Xr)
             try:
-                yhat = self.mdl.predict(Xr)
+                if self.use_predict_proba:
+                    yhat = self.mdl.predict_proba(Xr)[:,1]
+                else:
+                    yhat = self.mdl.predict(Xr)
+                # yhat = self.mdl.predict(Xr)
             except AttributeError:
                 with torch.no_grad():
                     self.mdl.eval()
@@ -93,6 +104,19 @@ def evaluate_regressor(f, X, y):
     res['mape'] = mean_absolute_percentage_error(y, yhat)
     return res
 
+
+def evaluate_binary_classifier(f, X, y):
+    # Obtain the predictions
+    phat = f(X)
+    yhat = np.round(phat)
+    # Compute the metrics
+    res = {}
+    res['acc'] = accuracy_score(y, yhat)
+    res['prec'] = precision_score(y, yhat)
+    res['rec'] = recall_score(y, yhat)
+    res['f1'] = f1_score(y, yhat)
+    return res
+
 # ─────────────────────────────────────────────────────────────────────────────────
 # Linear model training
 # ─────────────────────────────────────────────────────────────────────────────────
@@ -126,7 +150,7 @@ def train_dt_model(X, y, max_depth=None):
     return mdl
 
 
-def train_rf_model(X, y, n_estimators=100, max_depth=None):
+def train_rf_regressors(X, y, n_estimators=100, max_depth=None):
     # Convert the input data to arrays
     X = np.array(X)
     y = np.array(y)
@@ -139,7 +163,7 @@ def train_rf_model(X, y, n_estimators=100, max_depth=None):
     return mdl
 
 
-def train_rf_model_gridsearch_cv(X, y, estimator_range, max_depth_range):
+def train_rf_regressor_gridsearch_cv(X, y, estimator_range, max_depth_range):
     # Convert the input data to arrays
     X = np.array(X)
     y = np.array(y)
@@ -154,7 +178,7 @@ def train_rf_model_gridsearch_cv(X, y, estimator_range, max_depth_range):
     return mdl, mdl.best_params_
 
 
-def train_gb_model(X, y, n_estimators=100, max_depth=None):
+def train_gb_regressor(X, y, n_estimators=100, max_depth=None):
     # Convert the input data to arrays
     X = np.array(X)
     y = np.array(y)
@@ -167,7 +191,7 @@ def train_gb_model(X, y, n_estimators=100, max_depth=None):
     return mdl
 
 
-def train_gb_model_gridsearch_cv(X, y, estimator_range, max_depth_range):
+def train_gb_regressor_gridsearch_cv(X, y, estimator_range, max_depth_range):
     # Convert the input data to arrays
     X = np.array(X)
     y = np.array(y)
@@ -181,9 +205,54 @@ def train_gb_model_gridsearch_cv(X, y, estimator_range, max_depth_range):
     # Return the trained model
     return mdl, mdl.best_params_
 
+
+def train_rf_classifier(X, y, n_estimators=100, max_depth=None):
+    # Convert the input data to arrays
+    X = np.array(X)
+    y = np.array(y)
+
+    # Train the model
+    mdl = RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth)
+    mdl.fit(X, y)
+
+    # Return the trained model
+    return mdl
+
+
+def train_rf_classifier_gridsearch_cv(X, y, estimator_range, max_depth_range):
+    # Convert the input data to arrays
+    X = np.array(X)
+    y = np.array(y)
+
+    # Train the model
+    param_grid = {'n_estimators': estimator_range,
+                  'max_depth': max_depth_range}
+    mdl = GridSearchCV(RandomForestClassifier(), param_grid)
+    mdl.fit(X, y)
+
+    # Return the trained model
+    return mdl, mdl.best_params_
+
 # ─────────────────────────────────────────────────────────────────────────────────
 # Basic MLP construction function
 # ─────────────────────────────────────────────────────────────────────────────────
+
+
+def build_mlp_layers_(input_dim, output_dim, hidden, dropout_p):
+    # Build the hidden layers
+    layers = []
+    layer_in_size = input_dim
+    for h in hidden:
+        layers.append(nn.Linear(layer_in_size, h))
+        layers.append(nn.ReLU())
+        if dropout_p > 0:
+            layers.append(nn.Dropout(dropout_p))
+        layer_in_size = h
+
+    # Build the output layer
+    layers.append(nn.Linear(layer_in_size, output_dim))
+
+    return layers
 
 class SimpleMLPRegressor(nn.Module):
 
@@ -201,24 +270,35 @@ class SimpleMLPRegressor(nn.Module):
         self.hidden = hidden
         self.dropout_p = dropout_p
 
-        # Build the hidden layers
-        layers = []
-        layer_in_size = input_dim
-        for h in hidden:
-            layers.append(nn.Linear(layer_in_size, h))
-            layers.append(nn.ReLU())
-            if dropout_p > 0:
-                layers.append(nn.Dropout(dropout_p))
-            layer_in_size = h
-
-        # Build the output layer
-        layers.append(nn.Linear(layer_in_size, output_dim))
-
+        layers = build_mlp_layers_(input_dim, output_dim, hidden, dropout_p)
         self.net = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
 
+
+class SimpleMLPClassifier(nn.Module):
+
+    def __init__(self,
+                 input_dim: int,
+                 output_dim: int,
+                 hidden: list[int] = [],
+                 dropout_p: float = 0.0
+                 ):
+        super().__init__()
+
+        # Store the parameters
+        self.input_dim = input_dim
+        self.output_dim = output_dim
+        self.hidden = hidden
+        self.dropout_p = dropout_p
+
+        layers = build_mlp_layers_(input_dim, output_dim, hidden, dropout_p)
+        layers.append(nn.Sigmoid())
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)
 
 # ─────────────────────────────────────────────────────────────────────────────────
 # Basic NN training function
@@ -243,7 +323,6 @@ def train_torch_model(mdl,
     y = torch.Tensor(y)
     train_ds = TensorDataset(X, y)
     train_ld = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
-
     
     # Prepare the validation datasets and dataloaders
     use_validation = X_v is not None and y_v is not None

@@ -3,6 +3,7 @@ import numpy as np
 from matplotlib import pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 import matplotlib.colors as mcolors
+from sklearn.metrics import ConfusionMatrixDisplay
 
 import torch
 
@@ -335,6 +336,20 @@ def draw_parameter_impact_plot(
     plt.tight_layout()
     plt.show()
 
+
+def draw_confusion_matrix(f, X, y,
+        figsize : tuple[float, float] | None = None,
+                          ):
+    # Obtain the predictions
+    phat = f(X)
+    if len(phat.shape) == 1 or phat.shape[1] == 1:
+        yhat = np.round(phat)
+    else:
+        yhat = np.argmax(phat, axis=1)
+
+    ConfusionMatrixDisplay.from_predictions(y, yhat, cmap='Blues', normalize='all')
+    plt.show()
+
 # ─────────────────────────────────────────────────────────────────────────────────
 # Functions to print evaluation results
 # ─────────────────────────────────────────────────────────────────────────────────
@@ -350,4 +365,18 @@ def print_regression_evaluation(f, Xtr, ytr, Xts=None, yts=None):
     res += ' ' + print_regression_evaluation_aux_(ml.evaluate_regressor(f, Xtr, ytr))
     if Xts is not None and yts is not None:
         res += ', (hold-out) ' + print_regression_evaluation_aux_(ml.evaluate_regressor(f, Xts, yts))
+    print(res)
+
+
+def print_binclass_evaluation_aux_(res) -> str:
+    return f'acc: {res['acc']:.3f}, prec: {res['prec']:.3f}, rec: {res['rec']:.3f}, f1: {res['f1']:.3f}'
+
+
+def print_binary_classification_evaluation(f, Xtr, ytr, Xts=None, yts=None):
+    res = ''
+    if Xts is not None and yts is not None:
+        res += '(training)'
+    res += ' ' + print_binclass_evaluation_aux_(ml.evaluate_binary_classifier(f, Xtr, ytr))
+    if Xts is not None and yts is not None:
+        res += ', (hold-out) ' + print_binclass_evaluation_aux_(ml.evaluate_binary_classifier(f, Xts, yts))
     print(res)

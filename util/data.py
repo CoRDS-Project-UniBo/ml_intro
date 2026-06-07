@@ -48,6 +48,48 @@ class GroundTruthFunction:
         return y
 
 
+class GroundTruthBinary:
+
+    def __init__(
+            self,
+            a1 : float, # linear coefficient for x1
+            a2 : float, # linear coefficient for x2
+            o : float, # offset
+            a12 : float = 0, # quadratic term
+            sp : float = 0, # sine term period
+            sa : float = 0, # sine term amplitude
+            sample : bool = True
+            ):
+        self.logit = GroundTruthFunction(a1=a1,
+                                         a2=a2,
+                                         o=o,
+                                         e_sigma=0,
+                                         a12=a12,
+                                         sp=sp,
+                                         sa=sa)
+        self.sample = sample
+
+    def denoised(self):
+        return GroundTruthBinary(a1=self.logit.a1,
+                                 a2=self.logit.a2,
+                                 o=self.logit.o,
+                                 a12=self.logit.a12,
+                                 sp=self.logit.sp,
+                                 sa=self.logit.sa,
+                                 sample=False)
+
+    def __call__(self, X):
+        logits = self.logit(X)
+        p = torch.nn.Sigmoid()(logits)
+        if not self.sample:
+            return p
+        else:
+            dist = torch.distributions.bernoulli.Bernoulli(probs=p)
+            y = dist.sample()
+
+        return y
+
+
 def gen_2d_data(
         gt_function : GroundTruthFunction, # ground truth function
         m : int = 128, # number of examples
