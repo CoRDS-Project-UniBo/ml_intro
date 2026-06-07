@@ -355,7 +355,8 @@ def draw_confusion_matrix(f, X, y,
 # ─────────────────────────────────────────────────────────────────────────────────
 
 def print_regression_evaluation_aux_(res) -> str:
-    return f'r2: {res['r2']:.3f}, mae: {res['mae']:.3f}, mape: {res['mape']:.3f}'
+    # return f'r2: {res['r2']:.3f}, mae: {res['mae']:.3f}, mape: {res['mape']:.3f}'
+    return f'r2: {res['r2']:.3f}, mae: {res['mae']:.3f}'
 
 
 def print_regression_evaluation(f, Xtr, ytr, Xts=None, yts=None):
@@ -369,7 +370,8 @@ def print_regression_evaluation(f, Xtr, ytr, Xts=None, yts=None):
 
 
 def print_binclass_evaluation_aux_(res) -> str:
-    return f'acc: {res['acc']:.3f}, prec: {res['prec']:.3f}, rec: {res['rec']:.3f}, f1: {res['f1']:.3f}'
+    # return f'acc: {res['acc']:.3f}, prec: {res['prec']:.3f}, rec: {res['rec']:.3f}, f1: {res['f1']:.3f}'
+    return f'acc: {res['acc']:.3f}, f1: {res['f1']:.3f}'
 
 
 def print_binary_classification_evaluation(f, Xtr, ytr, Xts=None, yts=None):

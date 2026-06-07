@@ -16,6 +16,7 @@ class GroundTruthFunction:
             a12 : float = 0, # quadratic term
             sp : float = 0, # sine term period
             sa : float = 0, # sine term amplitude
+            use_exp_dist : bool = False
             ):
         self.a1 = a1
         self.a2 = a2
@@ -24,6 +25,7 @@ class GroundTruthFunction:
         self.a12 = a12
         self.sp = sp
         self.sa = sa
+        self.ued = use_exp_dist
 
     def denoised(self):
         return GroundTruthFunction(a1=self.a1,
@@ -32,7 +34,8 @@ class GroundTruthFunction:
                                    e_sigma=0,
                                    a12=self.a12,
                                    sp=self.sp,
-                                   sa=self.sa)
+                                   sa=self.sa,
+                                   use_exp_dist=self.ued)
 
     def __call__(self, X):
         x1, x2 = X[..., 0], X[..., 1]
@@ -43,7 +46,15 @@ class GroundTruthFunction:
         y_det += self.a12 * x1 * x2
         # Add the sine term
         y_det += self.sa * np.sin(2*np.pi/self.sp * (x1))
-        y = y_det + self.e_sigma * torch.randn_like(y_det)
+        if not self.ued:
+            y = y_det + self.e_sigma * torch.randn_like(y_det)
+        else:
+            rate = y_det - torch.min(y_det) + 1e-1
+            if self.e_sigma > 0:
+                dists = torch.distributions.Poisson(rate)
+                y = dists.sample()
+            else:
+                y = rate # this is the same as the mean
 
         return y
 

@@ -101,7 +101,7 @@ def evaluate_regressor(f, X, y):
     res = {}
     res['r2'] = r2_score(y, yhat)
     res['mae'] = mean_absolute_error(y, yhat)
-    res['mape'] = mean_absolute_percentage_error(y, yhat)
+    # res['mape'] = mean_absolute_percentage_error(y, yhat)
     return res
 
 
@@ -112,8 +112,8 @@ def evaluate_binary_classifier(f, X, y):
     # Compute the metrics
     res = {}
     res['acc'] = accuracy_score(y, yhat)
-    res['prec'] = precision_score(y, yhat)
-    res['rec'] = recall_score(y, yhat)
+    # res['prec'] = precision_score(y, yhat)
+    # res['rec'] = recall_score(y, yhat)
     res['f1'] = f1_score(y, yhat)
     return res
 
@@ -295,6 +295,30 @@ class SimpleMLPClassifier(nn.Module):
 
         layers = build_mlp_layers_(input_dim, output_dim, hidden, dropout_p)
         layers.append(nn.Sigmoid())
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)
+
+
+class SimpleMLPRateEstimator(nn.Module):
+
+    def __init__(self,
+                 input_dim: int,
+                 output_dim: int,
+                 hidden: list[int] = [],
+                 dropout_p: float = 0.0
+                 ):
+        super().__init__()
+
+        # Store the parameters
+        self.input_dim = input_dim
+        self.output_dim = output_dim
+        self.hidden = hidden
+        self.dropout_p = dropout_p
+
+        layers = build_mlp_layers_(input_dim, output_dim, hidden, dropout_p)
+        layers.append(nn.Softplus())
         self.net = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
