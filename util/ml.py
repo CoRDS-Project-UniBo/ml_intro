@@ -150,7 +150,7 @@ def train_dt_model(X, y, max_depth=None):
     return mdl
 
 
-def train_rf_regressors(X, y, n_estimators=100, max_depth=None):
+def train_rf_regressor(X, y, n_estimators=100, max_depth=None):
     # Convert the input data to arrays
     X = np.array(X)
     y = np.array(y)
