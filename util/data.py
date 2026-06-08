@@ -14,7 +14,7 @@ class GroundTruthFunction:
             o : float, # offset
             e_sigma : float, # standard deviation for the additive noise
             a12 : float = 0, # quadratic term
-            sp : float = 0, # sine term period
+            sp : float = 2, # sine term period
             sa : float = 0, # sine term amplitude
             use_exp_dist : bool = False
             ):

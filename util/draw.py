@@ -187,6 +187,26 @@ def draw_sample(
     plt.show()
 
 
+def draw_sample_and_sample(
+        X1,
+        y1,
+        X2,
+        y2,
+        title1=None,
+        title2=None,
+        figsize : tuple[float, float] | None = None,
+        **args):
+    plt.figure(figsize=figsize)
+    ax1 = plt.subplot(1, 2, 1)
+    draw_scatter_(ax1, X1, y1, **args)
+    ax1.set_title(title1)
+    ax2 = plt.subplot(1, 2, 2)
+    draw_scatter_(ax2, X2, y2, **args)
+    ax2.set_title(title2)
+    plt.tight_layout()
+    plt.show()
+
+
 def draw_function(
         f,
         title=None,
@@ -301,12 +321,15 @@ def draw_training_history(
         figsize : tuple[float, float] | None = None,
         ):
     fig = plt.figure(figsize=figsize)
+    emax = 0
     for metric in history:
         vals = history[metric]
         plt.plot(np.arange(1, len(vals)+1), vals, label=metric)
+        emax = max(0, len(vals))
     plt.xlabel('epochs')
     plt.legend()
     plt.grid()
+    plt.xlim(0, emax)
     plt.tight_layout()
     plt.show()
 
