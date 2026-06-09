@@ -1,0 +1,150 @@
+dfl_max_workers: null
+dfl_method: sfge_2s
+dfl_params:
+  sigma: 0.1
+dfl_tlim: null
+drop_cache_at_end: false
+hidden_sizes:
+- 16
+input_size: 1
+lr: 0.001
+name: sfge_2s
+output_size: 20
+problem: !!python/object:util.dfl.ProductionProblem2Stage
+  buffer_cost: !!python/object/apply:numpy._core.multiarray.scalar
+  - &id001 !!python/object/apply:numpy.dtype
+    args:
+    - f8
+    - false
+    - true
+    state: !!python/tuple
+    - 3
+    - <
+    - null
+    - null
+    - null
+    - -1
+    - -1
+    - 0
+  - !!binary |
+    Ysg/0V+pJ0A=
+  costs: !!python/object/apply:numpy._core.multiarray._reconstruct
+    args:
+    - !!python/name:numpy.ndarray ''
+    - !!python/tuple
+      - 0
+    - !!binary |
+      Yg==
+    state: !!python/tuple
+    - 1
+    - !!python/tuple
+      - 20
+    - *id001
+    - false
+    - !!binary |
+      MYgJg6Vl8j93xFh7phX2P6oUBoNMr/Q/8AhHkdfU8z8T6PT1nv/wP5F5FNiU//A/3g1eCCpf8D8k
+      i3ebJIv1PyMP6ujd2PM/5+YeKhuI9D/KwD7DuSHwP1SqYK0ZNfY/ZGrzv99T9T87j2Z65VvxP9ya
+      MevmKfE/nUJLbX0s8T/X3RZyePLxP0c/zszCW/M/Vuw337LD8j+139FaJt3xPw==
+  integer_vars: true
+  requirement: !!python/object/apply:numpy._core.multiarray.scalar
+  - *id001
+  - !!binary |
+    a6KdWtTsDkA=
+warm_start_state_dict: !!python/object/apply:collections.OrderedDict
+- - - model.0.weight
+    - !!python/object/apply:torch._utils._rebuild_tensor_v2
+      - !!python/object/apply:torch.storage._load_from_bytes
+        - !!binary |
+          gAKKCmz8nEb5IGqoUBkugAJN6QMugAJ9cQAoWBAAAABwcm90b2NvbF92ZXJzaW9ucQFN6QNYDQAA
+          AGxpdHRsZV9lbmRpYW5xAohYCgAAAHR5cGVfc2l6ZXNxA31xBChYBQAAAHNob3J0cQVLAlgDAAAA
+          aW50cQZLBFgEAAAAbG9uZ3EHSwR1dS6AAihYBwAAAHN0b3JhZ2VxAGN0b3JjaApGbG9hdFN0b3Jh
+          Z2UKcQFYCwAAADUxNTMyODA4NDgwcQJYAwAAAGNwdXEDSxBOdHEEUS6AAl1xAFgLAAAANTE1MzI4
+          MDg0ODBxAWEuEAAAAAAAAAC3CTU/2FtdvqDGwj4hxJ4/1qNzP3PCrT7syT6/N5XGvVvkq79k3zs+
+          3L0rP3QF6b75hUY/tVJpPnjQXb8ozXA+
+      - 0
+      - !!python/tuple
+        - 16
+        - 1
+      - !!python/tuple
+        - 1
+        - 1
+      - false
+      - !!python/object/apply:collections.OrderedDict
+        - []
+  - - model.0.bias
+    - !!python/object/apply:torch._utils._rebuild_tensor_v2
+      - !!python/object/apply:torch.storage._load_from_bytes
+        - !!binary |
+          gAKKCmz8nEb5IGqoUBkugAJN6QMugAJ9cQAoWBAAAABwcm90b2NvbF92ZXJzaW9ucQFN6QNYDQAA
+          AGxpdHRsZV9lbmRpYW5xAohYCgAAAHR5cGVfc2l6ZXNxA31xBChYBQAAAHNob3J0cQVLAlgDAAAA
+          aW50cQZLBFgEAAAAbG9uZ3EHSwR1dS6AAihYBwAAAHN0b3JhZ2VxAGN0b3JjaApGbG9hdFN0b3Jh
+          Z2UKcQFYCwAAADUxNTMyODA4Mzg0cQJYAwAAAGNwdXEDSxBOdHEEUS6AAl1xAFgLAAAANTE1MzI4
+          MDgzODRxAWEuEAAAAAAAAAA6aae9/PSWvntiFT9Ybf2+Zm9xv8bYQj9JZMA+wpNLP0b4MD/vFHY/
+          2lkaPWJdXD9fYZG+yphjPhaGGj/gEZ6+
+      - 0
+      - !!python/tuple
+        - 16
+      - !!python/tuple
+        - 1
+      - false
+      - !!python/object/apply:collections.OrderedDict
+        - []
+  - - model.2.weight
+    - !!python/object/apply:torch._utils._rebuild_tensor_v2
+      - !!python/object/apply:torch.storage._load_from_bytes
+        - !!binary |
+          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
+      - 0
+      - !!python/tuple
+        - 20
+        - 16
+      - !!python/tuple
+        - 16
+        - 1
+      - false
+      - !!python/object/apply:collections.OrderedDict
+        - []
+  - - model.2.bias
+    - !!python/object/apply:torch._utils._rebuild_tensor_v2
+      - !!python/object/apply:torch.storage._load_from_bytes
+        - !!binary |
+          gAKKCmz8nEb5IGqoUBkugAJN6QMugAJ9cQAoWBAAAABwcm90b2NvbF92ZXJzaW9ucQFN6QNYDQAA
+          AGxpdHRsZV9lbmRpYW5xAohYCgAAAHR5cGVfc2l6ZXNxA31xBChYBQAAAHNob3J0cQVLAlgDAAAA
+          aW50cQZLBFgEAAAAbG9uZ3EHSwR1dS6AAihYBwAAAHN0b3JhZ2VxAGN0b3JjaApGbG9hdFN0b3Jh
+          Z2UKcQFYCwAAADUxNTMyODA4MTkycQJYAwAAAGNwdXEDSxROdHEEUS6AAl1xAFgLAAAANTE1MzI4
+          MDgxOTJxAWEuFAAAAAAAAACy7669S6rwvR+qUL0b3I4+3IEdPVbQs73w7j4+yu78PQR+671CkFM+
+          GKQ4PipXZ70ROvm8MB1uPUmNND7f/J09kUmHPkRJhz723Fs8lrpsPg==
+      - 0
+      - !!python/tuple
+        - 20
+      - !!python/tuple
+        - 1
+      - false
+      - !!python/object/apply:collections.OrderedDict
+        - []
