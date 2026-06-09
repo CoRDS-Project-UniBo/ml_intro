@@ -370,7 +370,8 @@ def draw_confusion_matrix(f, X, y,
     else:
         yhat = np.argmax(phat, axis=1)
 
-    ConfusionMatrixDisplay.from_predictions(y, yhat, cmap='Blues', normalize='all')
+    plt.figure(figsize=figsize)
+    ConfusionMatrixDisplay.from_predictions(y, yhat, cmap='Blues', normalize='all', ax=plt.gca())
     plt.show()
 
 # ─────────────────────────────────────────────────────────────────────────────────
