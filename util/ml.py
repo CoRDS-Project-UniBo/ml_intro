@@ -29,11 +29,13 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 class PointEstimatorWrapper:
 
     def __init__(self, mdl, Xscaler=None, yscaler=None,
-                 use_predict_proba=False):
+                 use_predict_proba=False,
+                 post_processor=None):
         self.mdl = mdl
         self.Xscaler = Xscaler
         self.yscaler = yscaler
         self.use_predict_proba = use_predict_proba
+        self.pp = post_processor
 
     def __call__(self, X):
         assert(2 <= len(X.shape) <= 3)
@@ -50,7 +52,8 @@ class PointEstimatorWrapper:
                 with torch.no_grad():
                     self.mdl.eval()
                     yhat = self.mdl(torch.Tensor(X))
-            # yhat = self.mdl.predict(X)
+            if self.pp is not None:
+                yhat = self.pp(yhat)
         else:
             Xr = X.reshape(-1, 2)
             if self.Xscaler is not None:
@@ -65,6 +68,8 @@ class PointEstimatorWrapper:
                 with torch.no_grad():
                     self.mdl.eval()
                     yhat = self.mdl(torch.Tensor(Xr))
+            if self.pp is not None:
+                yhat = self.pp(yhat)
             yhat = yhat.reshape(X.shape[:2])
 
         if len(yhat.shape) == 1:
@@ -307,7 +312,8 @@ class SimpleMLPRateEstimator(nn.Module):
                  input_dim: int,
                  output_dim: int,
                  hidden: list[int] = [],
-                 dropout_p: float = 0.0
+                 dropout_p: float = 0.0,
+                 rate_scale = 1
                  ):
         super().__init__()
 
@@ -316,13 +322,14 @@ class SimpleMLPRateEstimator(nn.Module):
         self.output_dim = output_dim
         self.hidden = hidden
         self.dropout_p = dropout_p
+        self.rate_scale = rate_scale
 
         layers = build_mlp_layers_(input_dim, output_dim, hidden, dropout_p)
         layers.append(nn.Softplus())
         self.net = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.net(x)
+        return self.rate_scale * self.net(x)
 
 # ─────────────────────────────────────────────────────────────────────────────────
 # Basic NN training function
@@ -338,7 +345,8 @@ def train_torch_model(mdl,
                       verbose=0,
                       l2_lambda=0,
                       cst_lambda=0,
-                      cst_reg=None):
+                      cst_reg=None,
+                      learning_rate=1e-3):
     # Determine the batch size and number of epochs
     if batch_size is None:
         batch_size = len(X)
@@ -360,7 +368,7 @@ def train_torch_model(mdl,
         val_ld = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
 
     # Build the SGD optimizer
-    optimizer = optim.AdamW(mdl.parameters(), lr=1e-3, weight_decay=l2_lambda)
+    optimizer = optim.AdamW(mdl.parameters(), lr=learning_rate, weight_decay=l2_lambda)
 
     # Prepare a history object
     history = {'train_loss': []}
@@ -477,16 +485,3 @@ def train_manydepths_dt_regressors_kfold(X, y, X_scaler, y_scaler, depths, cv=5,
             metrics_ts[dval].append(evaluate_regressor(mdl_w, X[idx_ts], y[idx_ts]))
             models[dval].append(mdl)
     return models, metrics_tr, metrics_ts
-
-# # ─────────────────────────────────────────────────────────────────────────────────
-# # 5. INFERENCE & MODEL PERSISTENCE
-# # ─────────────────────────────────────────────────────────────────────────────────
-# # Save model
-# torch.save(model.state_dict(), "model.pth")
-
-# Example: Load & predict on new data
-# model.load_state_dict(torch.load("model.pth", weights_only=True))
-# model.eval()
-# with torch.no_grad():
-#     test_input = torch.randn(1, 10).to(DEVICE)
-#     print("Prediction:", model(test_input).item())

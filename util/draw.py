@@ -4,6 +4,7 @@ from matplotlib import pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 import matplotlib.colors as mcolors
 from sklearn.metrics import ConfusionMatrixDisplay
+from scipy.stats import poisson, norm
 
 import torch
 
@@ -372,6 +373,62 @@ def draw_confusion_matrix(f, X, y,
 
     plt.figure(figsize=figsize)
     ConfusionMatrixDisplay.from_predictions(y, yhat, cmap='Blues', normalize='all', ax=plt.gca())
+    plt.show()
+
+
+def draw_pmf(p, krange, figsize):
+    plt.figure(figsize=figsize)
+    plt.scatter(krange, p(krange), marker='o')
+    plt.xlabel('k')
+    plt.ylabel('p')
+    plt.tight_layout()
+    plt.grid(':')
+    plt.show()
+
+
+def draw_poisson_calibration_curve(y, pred_rates,
+                           confidence_vals=np.linspace(0.5, 1, 11),
+                           figsize=None):
+    # Compute the points on the
+    th_frac, emp_frac = [], []
+    for confidence in confidence_vals:
+        lcb, ucb = poisson.interval(confidence, pred_rates)
+        mask = (y >= lcb) & (y <= ucb)
+        th_frac.append(confidence)
+        emp_frac.append(mask.sum() / len(mask))
+    # Plot the figure
+    plt.figure(figsize=figsize)
+    plt.plot(th_frac, emp_frac)
+    plt.plot(th_frac, th_frac, linestyle=':', color='tab:orange')
+    plt.xlim(min(th_frac), max(th_frac))
+    plt.ylim(min(th_frac), max(th_frac))
+    plt.xlabel('theoretical')
+    plt.ylabel('empirical')
+    plt.grid(':')
+    plt.tight_layout()
+    plt.show()
+
+
+def draw_normal_calibration_curve(y, pred_mu, pred_sigma,
+                           confidence_vals=np.linspace(0, 1, 11),
+                           figsize=None):
+    # Compute the points on the
+    th_frac, emp_frac = [], []
+    for confidence in confidence_vals:
+        lcb, ucb = norm.interval(confidence, loc=pred_mu, scale=pred_sigma)
+        mask = (y >= lcb) & (y <= ucb)
+        th_frac.append(confidence)
+        emp_frac.append(mask.sum() / len(mask))
+    # Plot the figure
+    plt.figure(figsize=figsize)
+    plt.plot(th_frac, emp_frac)
+    plt.plot(th_frac, th_frac, linestyle=':', color='tab:orange')
+    plt.xlim(min(th_frac), max(th_frac))
+    plt.ylim(min(th_frac), max(th_frac))
+    plt.xlabel('theoretical')
+    plt.ylabel('empirical')
+    plt.grid(':')
+    plt.tight_layout()
     plt.show()
 
 # ─────────────────────────────────────────────────────────────────────────────────
